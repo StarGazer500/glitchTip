@@ -40,11 +40,42 @@ JS `@sentry/react`:
 SENTRY_DSN=https://<key>@errors.<your-domain>/<project-id>
 ```
 
+## Email (Resend)
+Without email settings, invites and alerts are only written to the logs.
+With [Resend](https://resend.com) (free: 100 emails/day) and a verified
+sending domain such as `mail.<your-domain>`, add:
+
+```
+EMAIL_URL=smtp+ssl://resend:<re_ API key>@smtp.resend.com:465
+DEFAULT_FROM_EMAIL=errors@mail.<your-domain>
+```
+
+- The SMTP username is literally `resend`; the password is the API key.
+- The sender **must** be on the verified domain. `glitchtip@localhost`
+  (the default) is rejected with `550 Invalid from field`.
+- To show a name, use `GlitchTip <errors@mail.<your-domain>>` — the `< >`
+  are required. `GlitchTip errors@...` without them is invalid.
+
+**Test it** from a shell in the container (`manage.py sendtestemail` prints
+nothing even on failure, so use this instead):
+```
+python - <<'PY'
+import os, django
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "glitchtip.settings")
+django.setup()
+from django.conf import settings as s
+from django.core.mail import send_mail
+print("from:", s.DEFAULT_FROM_EMAIL)
+print("sent:", send_mail("GlitchTip test", "It works.", s.DEFAULT_FROM_EMAIL, ["you@example.com"]))
+PY
+```
+`sent: 1` means Resend accepted it; check https://resend.com/emails.
+
 ## Optional settings
 | Variable | Default | Purpose |
 |---|---|---|
-| `EMAIL_URL` | `consolemail://` (logs only) | e.g. `smtp+tls://user:pass@host:587` for alert emails |
-| `DEFAULT_FROM_EMAIL` | `glitchtip@localhost` | Sender address |
+| `EMAIL_URL` | `consolemail://` (logs only) | SMTP server, see Email above |
+| `DEFAULT_FROM_EMAIL` | `glitchtip@localhost` | Sender, must be on the verified domain |
 | `GLITCHTIP_RETENTION_DAYS` | `90` | How long events are kept |
 
 ## Back up

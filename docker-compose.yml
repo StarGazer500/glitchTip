@@ -9,6 +9,9 @@
 #   VALKEY_URL=redis://:<REDIS_PASSWORD>@shared-redis:6379/2   # DB 2 = GlitchTip
 #   GLITCHTIP_DOMAIN=https://errors.<your-domain>
 #   ALLOWED_HOSTS=errors.<your-domain>,localhost
+# Email via Resend (optional; without it emails only go to the logs):
+#   EMAIL_URL=smtp+ssl://resend:<re_ API key>@smtp.resend.com:465
+#   DEFAULT_FROM_EMAIL=errors@mail.<your-domain>   # must be the verified domain
 #
 # Dokploy → Domains tab:
 #   errors.<your-domain> → service "glitchtip", port 8000, HTTPS on
@@ -25,9 +28,11 @@ services:
       GLITCHTIP_DOMAIN: ${GLITCHTIP_DOMAIN:?set GLITCHTIP_DOMAIN}
       # localhost is needed for the healthcheck below.
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:?set ALLOWED_HOSTS}
+      # Must be on the verified sending domain, or the provider rejects it
+      # ("Invalid `from` field"). Either errors@mail.<domain> or
+      # GlitchTip <errors@mail.<domain>> — the <> are required with a name.
       DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-glitchtip@localhost}
-      # No SMTP yet: emails are printed to the logs. Set e.g.
-      # smtp+tls://user:pass@host:587 to send real alert emails.
+      # Default prints emails to the logs. Resend example above.
       EMAIL_URL: ${EMAIL_URL:-consolemail://}
       # Closed instance: create the admin with `manage.py createsuperuser`
       # (see README), then invite people from inside GlitchTip.
