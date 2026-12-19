@@ -1,0 +1,55 @@
+# Self-hosted GlitchTip (error tracking, Sentry-compatible) for this server
+# (Dokploy project: glitchtip). GlitchTip 7 runs as ONE process: web server,
+# task worker and scheduler together, and it migrates the database on start.
+# Uses the shared support Postgres and the shared Redis (its own DB number).
+#
+# Dokploy → Environment tab:
+#   SECRET_KEY=<openssl rand -hex 32>
+#   DATABASE_URL=postgres://glitchtip:<password>@<postgres-host>:5432/glitchtip
+#   VALKEY_URL=redis://:<REDIS_PASSWORD>@shared-redis:6379/2   # DB 2 = GlitchTip
+#   GLITCHTIP_DOMAIN=https://errors.<your-domain>
+#   ALLOWED_HOSTS=errors.<your-domain>,localhost
+#
+# Dokploy → Domains tab:
+#   errors.<your-domain> → service "glitchtip", port 8000, HTTPS on
+services:
+  glitchtip:
+    image: glitchtip/glitchtip:7.0.1
+    restart: unless-stopped
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY}
+      # Shared support Postgres, reached over dokploy-network.
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      # Shared Redis: cache + task queue. DB 2 keeps it apart from other apps.
+      VALKEY_URL: ${VALKEY_URL:?set VALKEY_URL}
+      GLITCHTIP_DOMAIN: ${GLITCHTIP_DOMAIN:?set GLITCHTIP_DOMAIN}
+      # localhost is needed for the healthcheck below.
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:?set ALLOWED_HOSTS}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-glitchtip@localhost}
+      # No SMTP yet: emails are printed to the logs. Set e.g.
+      # smtp+tls://user:pass@host:587 to send real alert emails.
+      EMAIL_URL: ${EMAIL_URL:-consolemail://}
+      # Closed instance: create the admin with `manage.py createsuperuser`
+      # (see README), then invite people from inside GlitchTip.
+      ENABLE_USER_REGISTRATION: ${ENABLE_USER_REGISTRATION:-false}
+      GLITCHTIP_RETENTION_DAYS: ${GLITCHTIP_RETENTION_DAYS:-90}
+    volumes:
+      - uploads:/code/uploads # source maps / debug files
+    expose:
+      - "8000" # reached only through Traefik (Domains tab)
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/_health/', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+    networks:
+      # Traefik routes the domain; reaches shared Postgres and Redis.
+      - dokploy-network
+
+networks:
+  dokploy-network:
+    external: true
+
+volumes:
+  uploads:
